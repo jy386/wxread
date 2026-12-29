@@ -22,8 +22,7 @@ class PushNotification:
         self.pushplus_url = "https://www.pushplus.plus/send"
         self.telegram_url = "https://api.telegram.org/bot{}/sendMessage"
         self.server_chan_url = "https://sctapi.ftqq.com/{}.send"
-        self.wxpusher_simple_url = "https://wxpusher.zjiecode.com/api/send/message/{}/{}"
-        self.headers = {"Content-Type": "application/json"}
+        self.wxpusher_simple_url = "https://wxpusher.zjiecode.com/api/send/message/simple-push"
         self.proxies = {
             "http": os.getenv("http_proxy"),
             "https": os.getenv("https_proxy"),
@@ -69,21 +68,25 @@ class PushNotification:
 
     def push_wxpusher(self, content, spt):
         attempts = 5
-        url = self.wxpusher_simple_url.format(spt, content)
+        payload = {"spt": spt, "content": content}
 
         for attempt in range(attempts):
             try:
-                response = requests.get(url, timeout=10)
+                response = requests.post(self.wxpusher_simple_url, json=payload, timeout=10)
                 response.raise_for_status()
+                result = response.json()
+                if result.get("code") != 1000:
+                    raise RuntimeError(result.get("msg", "WxPusher 推送异常"))
                 logger.info("WxPusher 响应: %s", response.text)
                 return True
-            except requests.exceptions.RequestException as exc:
+            except Exception as exc:
                 logger.error("WxPusher 推送失败: %s", exc)
                 if attempt < attempts - 1:
                     sleep_time = random.randint(180, 360)
                     logger.info("%d 秒后重试...", sleep_time)
                     time.sleep(sleep_time)
         return False
+
 
     def push_serverChan(self, content, spt, is_success):
         attempts = 5
